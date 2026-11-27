@@ -1,4 +1,3 @@
-
 name: Build Khavarbar Bahman APK
 
 on:
@@ -22,7 +21,7 @@ jobs:
 
       - name: Extract Android project
         run: |
-          unzip -q khavarbar_bahman_android_project.zip -d buildsrc
+          unzip -q 'khavarbar_bahman_android_project(1).zip' -d buildsrc
 
       - name: Build APK
         run: |
