@@ -20,26 +20,15 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: |
-            platform-tools
-            platforms;android-35
-            build-tools;35.0.0
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: Extract project
+      - name: Extract Android project
         run: |
           unzip -q khavarbar_bahman_android_project.zip -d buildsrc
 
       - name: Build APK
         run: |
-          gradle -p buildsrc/khavarbar_android_project assembleDebug
+          export ANDROID_HOME=$ANDROID_SDK_ROOT
+          cd buildsrc/khavarbar_android_project
+          gradle assembleDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
