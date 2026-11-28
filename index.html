@@ -1,0 +1,390 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#12683e">
+<title>خواربار بهمن</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f7f3;color:#26372c;font-family:Tahoma,Arial,sans-serif}
+header{background:linear-gradient(135deg,#07552f,#16834b);color:white;padding:20px 14px;text-align:center;border-radius:0 0 24px 24px}
+.logo{width:82px;height:82px;margin:auto auto 9px;border-radius:23px;background:white;color:#147444;display:grid;place-items:center;font-size:48px;box-shadow:0 4px 12px #003d2055}
+header h1{font-size:23px;margin:5px}
+header p{font-size:12px;margin:7px 0 0;color:#e3f5e8}
+.top{display:flex;gap:8px;padding:13px}
+input,select{font-family:inherit;border:1px solid #dce5dc;border-radius:11px;padding:12px;background:white;width:100%;min-width:0}
+button{font-family:inherit;border:0;border-radius:11px;padding:11px 14px;background:#147444;color:white;cursor:pointer}
+.top button{white-space:nowrap}
+h2{font-size:17px;margin:14px 13px}
+#categories{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;padding:10px}
+.cat{background:white;border-radius:14px;overflow:hidden;text-align:center;border:1px solid #e6ece6;box-shadow:0 2px 6px #0000000a;cursor:pointer}
+.cat img{width:100%;height:90px;object-fit:cover;display:block}
+.cat div{font-size:11px;font-weight:bold;padding:10px 3px;min-height:36px}
+.cat.active{outline:2px solid #17814a}
+#subcats{display:flex;gap:8px;padding:10px;overflow-x:auto}
+.sub{white-space:nowrap;background:#e2eee5;color:#17663d;padding:10px 14px;border-radius:22px;font-size:12px}
+.sub.active{background:#176b40;color:white}
+#products{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;padding:12px}
+.product{background:white;border-radius:15px;overflow:hidden;box-shadow:0 3px 10px #0000000c}
+.product img{width:100%;height:130px;object-fit:cover;background:#e9f0e9}
+.info{padding:10px}
+.info h3{font-size:13px;margin:0 0 9px;min-height:20px}
+.price{font-weight:bold;color:#08753d;font-size:14px}
+.small{font-size:10px;color:#7a867d;margin-top:7px}
+.actions{display:flex;gap:5px;margin-top:10px}
+.actions button{font-size:10px;padding:8px 4px;flex:1}
+.edit{background:#527b9a}
+.del{background:#ad4444}
+#admin{display:none;background:white;margin:12px;padding:14px;border-radius:15px;border:1px solid #e2e9e2}
+#admin input,#admin select{margin:5px 0}
+#admin h2{margin:5px 0 12px}
+.adminrow{display:flex;gap:7px;margin-top:8px}
+.adminrow button{flex:1}
+#status{text-align:center;color:#6b786d;font-size:11px;padding:12px}
+.empty{text-align:center;padding:25px;color:#78847a;font-size:13px;grid-column:1/-1}
+footer{text-align:center;padding:20px;color:#78847a;font-size:11px}
+</style>
+</head>
+<body>
+
+<header>
+<div class="logo">🛒</div>
+<h1>خواربار بهمن</h1>
+<p>همیشه تازه و باکیفیت</p>
+</header>
+
+<div class="top">
+<input id="search" placeholder="🔍 جست‌وجوی کالا..." oninput="renderProducts()">
+<button onclick="showAdmin()">مدیریت</button>
+</div>
+
+<h2>دسته‌بندی محصولات</h2>
+<div id="categories"></div>
+
+<h2 id="subTitle">زیرشاخه‌ها</h2>
+<div id="subcats"></div>
+
+<h2 id="productTitle">محصولات فروشگاه</h2>
+<div id="products"><div class="empty">در حال دریافت محصولات...</div></div>
+
+<div id="admin">
+<h2>مدیریت محصولات</h2>
+<input id="pname" placeholder="نام محصول">
+<select id="pcat" onchange="updateSubOptions()"></select>
+<select id="psub"></select>
+<input id="pprice" type="number" min="0" placeholder="قیمت به تومان">
+<input id="pimage" placeholder="آدرس مستقیم عکس محصول (اختیاری)">
+<div class="adminrow">
+<button onclick="saveProduct()">ذخیره محصول</button>
+<button onclick="cancelEdit()" style="background:#78847b">پاک کردن فرم</button>
+</div>
+<p class="small">اگر نشانی عکس را وارد نکنی، عکس دسته‌بندی نمایش داده می‌شود.</p>
+<button onclick="closeAdmin()" style="background:#777;width:100%;margin-top:8px">بستن مدیریت</button>
+</div>
+
+<div id="status">در حال اتصال به فروشگاه...</div>
+<footer>خواربار بهمن | سفارش تلفنی و پیامکی: 09191476478</footer>
+
+<script>
+"use strict";
+
+const API="https://script.google.com/macros/s/AKfycbyz9HOrvTd4MIAHzPeQuRQM_aNJvvWd5_fdnQWWnP7-mB2QwFsJjJf0QdpjvLPGPlMS/exec";
+const PHONE="09191476478";
+
+const categories=[
+{name:"میوه و سبزیجات",subs:["میوه","سبزی خوردن","صیفی‌جات","سیب‌زمینی","پیاز","سیر"],img:"https://images.unsplash.com/photo-1542838132-92c53300491e?w=500"},
+{name:"لبنیات",subs:["شیر","ماست","پنیر","دوغ","کره","خامه","کشک","شیرکاکائو"],img:"https://images.unsplash.com/photo-1550583724-b2692b85b150?w=500"},
+{name:"حبوبات",subs:["عدس","نخود","لوبیا قرمز","لوبیا چیتی","لوبیا سفید","لپه","ماش"],img:"https://images.unsplash.com/photo-1515543904379-3d757afe72e4?w=500"},
+{name:"برنج و غلات",subs:["برنج ایرانی","برنج خارجی","آرد","گندم","جو","رشته","ماکارونی"],img:"https://images.unsplash.com/photo-1586201375761-83865001e31c?w=500"},
+{name:"مواد غذایی و کنسرو",subs:["روغن","رب گوجه","تن ماهی","کنسرو","خیارشور","ترشی","سس"],img:"https://images.unsplash.com/photo-1472396961693-142e6e269027?w=500"},
+{name:"دستمال و سلولزی",subs:["دستمال جعبه‌ای","دستمال جیبی","دستمال توالت","حوله کاغذی","دستمال مرطوب"],img:"https://images.unsplash.com/photo-1583947581924-a6d1b3c9f1f0?w=500"},
+{name:"بیسکویت و شیرینی",subs:["بیسکویت","ویفر","کیک","کلوچه","شکلات","آبنبات"],img:"https://images.unsplash.com/photo-1558961363-fa8fdf82db35?w=500"},
+{name:"تنقلات",subs:["چیپس","پفک","پاپ‌کورن","تخمه","آجیل","آدامس"],img:"https://images.unsplash.com/photo-1621939514649-280e2aa2f0e2?w=500"},
+{name:"نوشیدنی",subs:["آب معدنی","نوشابه","دلستر","آبمیوه","شربت"],img:"https://images.unsplash.com/photo-1544145945-f90425340c7e?w=500"},
+{name:"شوینده‌ها",subs:["مایع ظرفشویی","پودر لباسشویی","مایع لباسشویی","سفیدکننده","جرم‌گیر"],img:"https://images.unsplash.com/photo-1585421514284-efb74c2b69ba?w=500"},
+{name:"بهداشتی و آرایشی",subs:["شامپو","صابون","خمیردندان","مسواک","کرم","مام"],img:"https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?w=500"},
+{name:"مواد غذایی منجمد",subs:["سبزی منجمد","سیب‌زمینی نیمه‌آماده","ناگت","غذای آماده"],img:"https://images.unsplash.com/photo-1563636619-e9143da7973b?w=500"},
+{name:"چای و قهوه",subs:["چای ایرانی","چای خارجی","قهوه","نسکافه","دمنوش"],img:"https://images.unsplash.com/photo-1544787219-7f47ccb76574?w=500"},
+{name:"ادویه و چاشنی",subs:["زعفران","زردچوبه","فلفل","دارچین","نمک","ادویه مخلوط"],img:"https://images.unsplash.com/photo-1596040033229-a9821ebd058d?w=500"},
+{name:"نان",subs:["نان بسته‌بندی","نان تست","باگت","نان خشک","نان سوخاری"],img:"https://images.unsplash.com/photo-1509440159596-0249088772ff?w=500"},
+{name:"تخم‌مرغ",subs:["تخم‌مرغ شانه‌ای","تخم‌مرغ بسته‌ای","تخم‌مرغ محلی"],img:"https://images.unsplash.com/photo-1506976785307-8732e854ad03?w=500"},
+{name:"کودک و نوزاد",subs:["پوشک","دستمال کودک","شامپو کودک","محصولات مراقبتی"],img:"https://images.unsplash.com/photo-1519689680058-324335c77eba?w=500"},
+{name:"لوازم خانه",subs:["کیسه زباله","فویل","سلفون","سفره","ظروف یک‌بارمصرف"],img:"https://images.unsplash.com/photo-1556911220-e15b29be8c8f?w=500"}
+];
+
+let products=[];
+let selectedCat="همه";
+let selectedSub="همه";
+let editingId=null;
+let adminPin="";
+
+function safe(v){
+ return String(v??"").replace(/[&<>"']/g,c=>({
+ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+ }[c]));
+}
+
+function jsonp(params){
+ return new Promise((resolve,reject)=>{
+  const cb="bahman_cb_"+Date.now()+"_"+Math.floor(Math.random()*100000);
+  const script=document.createElement("script");
+  const query=new URLSearchParams({...params,callback:cb});
+  const timer=setTimeout(()=>{
+   cleanup();
+   reject(new Error("پاسخی از سرور دریافت نشد"));
+  },20000);
+
+  function cleanup(){
+   clearTimeout(timer);
+   delete window[cb];
+   script.remove();
+  }
+
+  window[cb]=(data)=>{
+   cleanup();
+   resolve(data);
+  };
+
+  script.onerror=()=>{
+   cleanup();
+   reject(new Error("اتصال به سرور برقرار نشد"));
+  };
+
+  script.src=API+"?"+query.toString();
+  document.body.appendChild(script);
+ });
+}
+
+function setStatus(message){
+ document.getElementById("status").innerText=message;
+}
+
+function renderCategories(){
+ document.getElementById("categories").innerHTML=categories.map((c,i)=>`
+ <div class="cat" id="cat_${i}" onclick="selectCategory(${i})">
+ <img src="${c.img}" alt="${c.name}" loading="lazy"
+ onerror="this.onerror=null;this.style.display='none'">
+ <div>${c.name}</div>
+ </div>`).join("");
+
+ document.getElementById("pcat").innerHTML=categories.map((c,i)=>
+ `<option value="${i}">${c.name}</option>`).join("");
+
+ updateSubOptions();
+}
+
+function selectCategory(i){
+ selectedCat=categories[i].name;
+ selectedSub="همه";
+
+ document.querySelectorAll(".cat").forEach(x=>x.classList.remove("active"));
+ document.getElementById("cat_"+i).classList.add("active");
+
+ document.getElementById("subTitle").innerText="زیرشاخه‌های "+selectedCat;
+ document.getElementById("productTitle").innerText=selectedCat;
+
+ document.getElementById("subcats").innerHTML=
+ ["همه",...categories[i].subs].map((s,j)=>
+ `<button class="sub ${j===0?"active":""}" onclick="selectSub(${i},${j})">${safe(s)}</button>`
+ ).join("");
+
+ renderProducts();
+}
+
+function selectSub(categoryIndex,subIndex){
+ selectedSub=subIndex===0?"همه":categories[categoryIndex].subs[subIndex-1];
+
+ document.querySelectorAll(".sub").forEach((x,i)=>{
+  x.classList.toggle("active",i===subIndex);
+ });
+
+ renderProducts();
+}
+
+function categoryImage(name){
+ const c=categories.find(x=>x.name===name);
+ return c?c.img:categories[0].img;
+}
+
+function renderProducts(){
+ const q=document.getElementById("search").value.trim().toLowerCase();
+
+ const filtered=products.filter(p=>
+ (selectedCat==="همه"||p.cat===selectedCat)&&
+ (selectedSub==="همه"||p.sub===selectedSub)&&
+ String(p.name).toLowerCase().includes(q)
+ );
+
+ const html=filtered.map(p=>{
+ const img=p.image||categoryImage(p.cat);
+
+ return `<div class="product">
+ <img src="${safe(img)}" alt="${safe(p.name)}" loading="lazy"
+ onerror="this.onerror=null;this.src='${categoryImage(p.cat)}'">
+ <div class="info">
+ <h3>${safe(p.name)}</h3>
+ <div class="price">${Number(p.price).toLocaleString("fa-IR")} تومان</div>
+ <div class="small">${safe(p.cat)} / ${safe(p.sub)}</div>
+ <div class="actions">
+ <button onclick="orderProduct('${encodeURIComponent(p.name)}')">سفارش</button>
+ ${adminPin?
+ `<button class="edit" onclick="editProduct('${encodeURIComponent(String(p.id))}')">ویرایش</button>
+ <button class="del" onclick="deleteProduct('${encodeURIComponent(String(p.id))}')">حذف</button>`:""}
+ </div>
+ </div>
+ </div>`;
+ }).join("");
+
+ document.getElementById("products").innerHTML=html||
+ '<div class="empty">در این بخش هنوز محصولی ثبت نشده است.</div>';
+}
+
+async function loadProducts(){
+ setStatus("در حال دریافت محصولات و قیمت‌ها...");
+
+ try{
+  const result=await jsonp({action:"list"});
+
+  if(!result.ok)throw new Error(result.error||"خطا در دریافت اطلاعات");
+
+  products=Array.isArray(result.products)?result.products:[];
+  renderProducts();
+
+  setStatus("اتصال آنلاین برقرار است | "+products.length+" محصول");
+ }catch(err){
+  setStatus("خطا در اتصال: "+err.message);
+ }
+}
+
+function showAdmin(){
+ const pin=prompt("رمز مدیریت را وارد کنید");
+ if(pin===null)return;
+
+ adminPin=pin;
+ document.getElementById("admin").style.display="block";
+ renderProducts();
+}
+
+function closeAdmin(){
+ adminPin="";
+ document.getElementById("admin").style.display="none";
+ renderProducts();
+}
+
+function updateSubOptions(){
+ const i=Number(document.getElementById("pcat").value||0);
+
+ document.getElementById("psub").innerHTML=categories[i].subs.map(s=>
+ `<option value="${safe(s)}">${safe(s)}</option>`
+ ).join("");
+}
+
+function cancelEdit(){
+ editingId=null;
+ document.getElementById("pname").value="";
+ document.getElementById("pprice").value="";
+ document.getElementById("pimage").value="";
+ document.getElementById("pcat").selectedIndex=0;
+ updateSubOptions();
+}
+
+function editProduct(encodedId){
+ const id=decodeURIComponent(encodedId);
+ const p=products.find(x=>String(x.id)===id);
+ if(!p)return;
+
+ editingId=p.id;
+ document.getElementById("pname").value=p.name;
+
+ const i=categories.findIndex(c=>c.name===p.cat);
+ document.getElementById("pcat").value=i>=0?i:0;
+
+ updateSubOptions();
+ document.getElementById("psub").value=p.sub;
+ document.getElementById("pprice").value=p.price;
+ document.getElementById("pimage").value=p.image||"";
+
+ document.getElementById("admin").scrollIntoView({behavior:"smooth"});
+}
+
+async function saveProduct(){
+ if(!adminPin){
+  alert("ابتدا وارد مدیریت شو");
+  return;
+ }
+
+ const name=document.getElementById("pname").value.trim();
+ const i=Number(document.getElementById("pcat").value);
+ const cat=categories[i].name;
+ const sub=document.getElementById("psub").value;
+ const price=Number(document.getElementById("pprice").value);
+ const image=document.getElementById("pimage").value.trim();
+
+ if(!name||!Number.isFinite(price)||price<=0){
+  alert("نام و قیمت معتبر وارد کن");
+  return;
+ }
+
+ setStatus("در حال ذخیره محصول در سرور...");
+
+ try{
+  const result=await jsonp({
+   action:"save",
+   pin:adminPin,
+   id:editingId||String(Date.now()),
+   name:name,
+   cat:cat,
+   sub:sub,
+   price:String(price),
+   image:image
+  });
+
+  if(!result.ok)throw new Error(result.error||"ذخیره انجام نشد");
+
+  cancelEdit();
+  await loadProducts();
+  alert("محصول در فروشگاه آنلاین ذخیره شد.");
+
+ }catch(err){
+  setStatus("خطا: "+err.message);
+  alert(err.message);
+ }
+}
+
+async function deleteProduct(encodedId){
+ if(!adminPin||!confirm("این محصول برای همه مشتریان حذف شود؟"))return;
+
+ const id=decodeURIComponent(encodedId);
+ setStatus("در حال حذف محصول...");
+
+ try{
+  const result=await jsonp({
+   action:"delete",
+   pin:adminPin,
+   id:id
+  });
+
+  if(!result.ok)throw new Error(result.error||"حذف انجام نشد");
+
+  await loadProducts();
+  alert("محصول حذف شد.");
+
+ }catch(err){
+  setStatus("خطا: "+err.message);
+  alert(err.message);
+ }
+}
+
+function orderProduct(encoded){
+ const name=decodeURIComponent(encoded);
+ location.href="sms:"+PHONE+"?body="+encodeURIComponent("سلام، سفارش محصول: "+name);
+}
+
+renderCategories();
+selectCategory(0);
+loadProducts();
+</script>
+</body>
+</html>
