@@ -88,8 +88,8 @@ footer{text-align:center;padding:20px;color:#78847a;font-size:11px}
 <button type="button" onclick="document.getElementById('galleryPhoto').click()">🖼 انتخاب از گالری</button>
 <button type="button" onclick="document.getElementById('cameraPhoto').click()">📷 گرفتن عکس</button>
 </div>
-<input id="galleryPhoto" type="file" accept="image/*" hidden onchange="handleProductPhoto(this)">
-<input id="cameraPhoto" type="file" accept="image/*" capture="environment" hidden onchange="handleProductPhoto(this)">
+<input id="galleryPhoto" type="file" accept="image/*" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0" onchange="handleProductPhoto(this)">
+<input id="cameraPhoto" type="file" accept="image/*" capture="environment" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0" onchange="handleProductPhoto(this)">
 <img id="photoPreview" alt="پیش‌نمایش عکس محصول">
 <p id="photoHint">می‌توانی عکس را از گالری انتخاب کنی یا با دوربین بگیری. عکس قبل از ارسال کوچک‌سازی می‌شود.</p>
 <div class="adminrow">
@@ -299,10 +299,15 @@ function updateSubOptions(){
 }
 
 function cancelEdit(){
- editingId=null;
+ editingId=null; selectedImageData="";
  document.getElementById("pname").value="";
  document.getElementById("pprice").value="";
  document.getElementById("pimage").value="";
+ document.getElementById("galleryPhoto").value="";
+ document.getElementById("cameraPhoto").value="";
+ document.getElementById("photoPreview").removeAttribute("src");
+ document.getElementById("photoPreview").style.display="none";
+ document.getElementById("photoHint").innerText="می‌توانی عکس را از گالری انتخاب کنی یا با دوربین بگیری. عکس قبل از ارسال کوچک‌سازی می‌شود.";
  document.getElementById("pcat").selectedIndex=0;
  updateSubOptions();
 }
@@ -313,6 +318,10 @@ function editProduct(encodedId){
  if(!p)return;
 
  editingId=p.id;
+ selectedImageData="";
+ document.getElementById("photoPreview").removeAttribute("src");
+ document.getElementById("photoPreview").style.display="none";
+ document.getElementById("photoHint").innerText="می‌توانی عکس را از گالری انتخاب کنی یا با دوربین بگیری. عکس قبل از ارسال کوچک‌سازی می‌شود.";
  document.getElementById("pname").value=p.name;
 
  const i=categories.findIndex(c=>c.name===p.cat);
@@ -324,6 +333,46 @@ function editProduct(encodedId){
  document.getElementById("pimage").value=p.image||"";
 
  document.getElementById("admin").scrollIntoView({behavior:"smooth"});
+}
+
+async function handleProductPhoto(input){
+ const file=input && input.files && input.files[0];
+ if(!file)return;
+ if(!file.type || !file.type.startsWith("image/")){
+  alert("لطفاً یک عکس انتخاب کن."); input.value=""; return;
+ }
+ try{
+  setStatus("در حال آماده‌سازی عکس محصول...");
+  const dataUrl=await new Promise((resolve,reject)=>{
+   const reader=new FileReader(); reader.onload=()=>resolve(reader.result);
+   reader.onerror=()=>reject(new Error("خواندن عکس انجام نشد")); reader.readAsDataURL(file);
+  });
+  const img=await new Promise((resolve,reject)=>{
+   const image=new Image(); image.onload=()=>resolve(image);
+   image.onerror=()=>reject(new Error("باز کردن عکس ممکن نشد")); image.src=dataUrl;
+  });
+  const scale=Math.min(1,480/Math.max(img.naturalWidth,img.naturalHeight));
+  const canvas=document.createElement("canvas");
+  canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+  canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+  const ctx=canvas.getContext("2d");
+  if(!ctx)throw new Error("آماده‌سازی عکس در این دستگاه پشتیبانی نمی‌شود");
+  ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  let quality=0.62, compressed=canvas.toDataURL("image/jpeg",quality);
+  while(compressed.length>43000 && quality>0.30){ quality-=0.08; compressed=canvas.toDataURL("image/jpeg",quality); }
+  if(compressed.length>45000){
+   const smaller=document.createElement("canvas");
+   smaller.width=Math.max(1,Math.round(canvas.width*0.75)); smaller.height=Math.max(1,Math.round(canvas.height*0.75));
+   smaller.getContext("2d").drawImage(canvas,0,0,smaller.width,smaller.height);
+   compressed=smaller.toDataURL("image/jpeg",0.38);
+  }
+  if(compressed.length>45000)throw new Error("حجم عکس زیاد است؛ لطفاً عکس کوچک‌تری انتخاب کن.");
+  selectedImageData=compressed;
+  const preview=document.getElementById("photoPreview"); preview.src=compressed; preview.style.display="block";
+  document.getElementById("photoHint").innerText="عکس آماده ذخیره است.";
+  setStatus("عکس محصول آماده شد.");
+ }catch(err){ selectedImageData=""; setStatus("خطا در آماده‌سازی عکس: "+err.message); alert(err.message); }
+ finally{ input.value=""; }
 }
 
 async function saveProduct(){
